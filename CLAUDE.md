@@ -230,7 +230,7 @@ the links to it could stop working.
 Publish an update (the last line is required, see above):
 
 ```bash
-docker builder prune -af          # should leave about 4.4GB free
+docker builder prune -af          # should leave about 4.1GB free
 df -h /                           # go ahead if at least 3.5GB is free
 cd ~/BioSCape_trial && git pull
 DATA_DIR=/media/volume/Bioscape_Dashboard_Data/phenology_data \
