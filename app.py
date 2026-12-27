@@ -9,6 +9,7 @@ Dash Enterprise deployment:
 
 Environment variables:
     VI_DATACUBE_ROOT   — override the root data directory
+    DATA_DIR           — used for the same thing when VI_DATACUBE_ROOT is not set
     VI_PHENOLOGY_SRC   — override path to VI_Phenology/src
 
 Architecture notes
@@ -1448,6 +1449,13 @@ if _SHAPEFILE_LIST:
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
+
+# Dash learns which JavaScript files it may serve when it first builds the page,
+# separately in each worker.  Build it once here, before gunicorn forks, or a
+# newly started worker answers those files with an error and the page stays blank.
+with server.test_client() as _client:
+    _client.get("/")
+
 
 if __name__ == "__main__":
     app.run(debug=False, host="0.0.0.0", port=8050)

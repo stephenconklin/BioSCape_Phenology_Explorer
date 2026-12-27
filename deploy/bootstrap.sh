@@ -59,6 +59,18 @@ if [[ -r /etc/os-release ]]; then
   ok "OS: ${PRETTY_NAME:-unknown}"
 fi
 
+# Jetstream2_Dashboard_Deploy writes this file when it sets a server up.  Running
+# this script there would bring back the old container and its nginx site beside
+# the new ones.
+TOOL_STATE=/etc/dashboard-deploy/proxy.env
+if [[ -f "$TOOL_STATE" && "$MODE" != "check" ]]; then
+  die "RETIRED ON THIS SERVER: it is managed by Jetstream2_Dashboard_Deploy
+       (found $TOOL_STATE). Nothing has been changed.
+
+       Publish with that tool's deploy/build_and_run.sh instead.
+       See \"Deploying with Jetstream2_Dashboard_Deploy\" in deploy/README.md."
+fi
+
 ENV_FILE="$SCRIPT_DIR/deploy.env"
 if [[ ! -f "$ENV_FILE" ]]; then
   die "Missing $ENV_FILE
@@ -431,11 +443,17 @@ step "Firewall"
 if [[ "$ENABLE_UFW" == "yes" ]]; then
   ufw allow OpenSSH >/dev/null
   ufw allow 'Nginx Full' >/dev/null
+  # Exosphere's Web Desktop is Guacamole, running in Docker, which connects to
+  # the VNC server on the host's port 5901. Without this rule ufw drops that
+  # connection and the desktop never opens. Only Docker's private address range
+  # is allowed, so 5901 stays closed to the internet.
+  ufw allow from 172.16.0.0/12 to any port 5901 proto tcp \
+    comment 'Guacamole desktop' >/dev/null
   if ufw status | grep -q "Status: active"; then
     skip "ufw already active (rules refreshed)"
   else
     ufw --force enable >/dev/null
-    ok "ufw enabled (SSH + nginx only)"
+    ok "ufw enabled (SSH + nginx, plus the web desktop from Docker only)"
     warn "CONFIRM SSH ACCESS FROM A SECOND TERMINAL before closing this one."
   fi
 else

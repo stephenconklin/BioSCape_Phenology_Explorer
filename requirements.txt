@@ -1,35 +1,125 @@
 # VI Phenology Dashboard — Dash version
 # Install with: pip install -r requirements.txt
+#
+# Every version is pinned to what the production container runs (pip freeze,
+# 2026-12-27, Python 3.11), so a rebuild cannot pull in something untested.
+# To upgrade: change the versions, rebuild, and check the app before deploying.
+#
 # (Conda users: install numpy/pandas/xarray/scipy/etc. via conda, then pip install the rest)
 
 # Web framework
-dash>=2.17
-dash-leaflet>=1.0
-dash-bootstrap-components>=1.5
+dash==4.4.1
+dash-leaflet==1.1.3
+dash-bootstrap-components==2.0.4
 
 # WSGI server (Dash Enterprise / gunicorn deployment)
-gunicorn>=21.0
+gunicorn==26.0.0
 
 # Scientific / data
-numpy
-pandas
-xarray
-netcdf4
-dask
-scipy
-pyproj
-zarr>=3.0
-geopandas
+numpy==2.4.6
+pandas==3.0.5
+xarray==2026.7.0
+netCDF4==1.7.4
+dask==2026.7.1
+scipy==1.17.1
+pyproj==3.7.2
+zarr==3.1.6
+geopandas==1.1.4
 
 # Visualisation
-plotly>=5.17
-matplotlib
-pillow
+plotly==6.9.0
+matplotlib==3.11.1
+pillow==12.3.0
 
 # Cloud storage
-gcsfs
-h5netcdf
-h5py
+gcsfs==2026.7.0
+h5netcdf==1.8.1
+h5py==3.16.0
 
 # Utilities
-tqdm
+tqdm==4.70.0
+
+# Installed by the packages above, pinned for the same reason
+aiohappyeyeballs==2.7.1
+aiohttp==3.14.3
+aiosignal==1.4.0
+annotated-types==0.8.0
+attrs==26.1.0
+blinker==1.9.0
+cachelib==0.15.0
+certifi==2026.7.22
+cffi==2.1.0
+cftime==1.6.5
+charset-normalizer==3.4.9
+click==8.4.2
+cloudpickle==3.1.2
+colorcet==3.2.1
+comm==0.2.3
+contourpy==1.3.3
+cryptography==49.0.0
+cycler==0.12.1
+dash-extensions==2.0.6
+dash-svg==0.0.12
+dataclass-wizard==1.0.0
+decorator==5.3.1
+donfig==0.8.1.post1
+EditorConfig==0.17.1
+Flask==3.1.3
+Flask-Caching==2.4.1
+fonttools==4.63.0
+frozenlist==1.8.0
+fsspec==2026.7.0
+geobuf==2.0.1
+google-api-core==2.33.0
+google-auth==2.56.2
+google-auth-oauthlib==1.4.0
+google-cloud-core==2.6.0
+google-cloud-storage==3.13.0
+google-cloud-storage-control==1.12.0
+google-crc32c==1.8.0
+google-resumable-media==2.10.0
+googleapis-common-protos==1.75.0
+grpc-google-iam-v1==0.14.4
+grpcio==1.83.0
+grpcio-status==1.83.0
+idna==3.18
+importlib_metadata==9.0.0
+itsdangerous==2.2.0
+janus==2.0.0
+Jinja2==3.1.6
+jsbeautifier==2.0.3
+kiwisolver==1.5.0
+locket==1.0.0
+MarkupSafe==3.0.3
+more-itertools==11.1.0
+multidict==6.7.1
+narwhals==2.24.0
+nest-asyncio==1.6.0
+numcodecs==0.16.5
+oauthlib==3.3.1
+packaging==26.2
+partd==1.4.2
+propcache==0.5.2
+proto-plus==1.28.2
+protobuf==7.35.1
+pyasn1==0.6.4
+pyasn1_modules==0.4.2
+pycparser==3.0
+pydantic==2.13.4
+pydantic_core==2.46.4
+pyogrio==0.13.0
+pyparsing==3.3.2
+python-dateutil==2.9.0.post0
+PyYAML==6.0.3
+requests==2.34.2
+requests-oauthlib==2.0.0
+retrying==1.4.2
+shapely==2.1.2
+six==1.17.0
+toolz==1.1.0
+typing-inspection==0.4.2
+typing_extensions==4.16.0
+urllib3==2.7.0
+Werkzeug==3.1.8
+yarl==1.24.5
+zipp==4.1.0

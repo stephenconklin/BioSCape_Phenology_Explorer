@@ -1,4 +1,16 @@
-# Deploying on a fresh Jetstream2 instance
+# Deploying on Jetstream2
+
+There are two ways to deploy this dashboard. Use only one on a given server.
+
+1. **This repo's own setup**, `deploy/bootstrap.sh`: everything below, up to
+   [Deploying with Jetstream2_Dashboard_Deploy](#deploying-with-jetstream2_dashboard_deploy).
+2. **The general deployment tool**, Jetstream2_Dashboard_Deploy: that section.
+
+`bootstrap.sh` refuses to run on a server the tool has set up (it looks for
+`/etc/dashboard-deploy/proxy.env`), because it would bring back the old
+container and nginx site. `--check` still works there.
+
+## This repo's own setup, on a fresh instance
 
 One-command provisioning of the dashboard on a clean Ubuntu instance: Docker,
 swap, the app container, an nginx reverse proxy, TLS, a firewall, and the
@@ -194,7 +206,14 @@ config — the next bootstrap run overwrites the installed copy.
 
 ## Firewall warning
 
-`ENABLE_UFW="yes"` activates ufw allowing only SSH and nginx. **Confirm SSH
+`ENABLE_UFW="yes"` activates ufw, which then refuses everything inbound except:
+
+- SSH and nginx (ports 22, 80 and 443), from anywhere
+- port 5901, from Docker's private addresses (`172.16.0.0/12`) only. This is the
+  web desktop's VNC server; Guacamole connects to it from a container. It stays
+  closed to the internet, and without the rule the web desktop doesn't open.
+
+**Confirm SSH
 access from a second terminal before closing the one that ran the script.** A
 firewall mistake on a remote instance is otherwise unrecoverable without
 console access (Jetstream2 does provide web console access via Exosphere, but
@@ -205,7 +224,7 @@ avoid needing it).
 ## After deployment
 
 The health sampler runs every 2 minutes into `~/dashboard-watch/health.log`,
-recording memory, CPU, container health, disk, **established connection
+recording which container it looked at, memory, CPU, container health, disk, **established connection
 counts**, and a `/health` probe. The connection census is there deliberately:
 the 2026-07-30 hang was invisible to every resource metric, and connection
 count is what distinguishes request-slot starvation from other failures.
@@ -231,6 +250,61 @@ Kernels are not removed while they are running, and this host is not set to
 reboot automatically, so reboot occasionally (after `--check` shows
 `System restart required`, or `cat /var/run/reboot-required`) to let the
 weekly autoremove drop the old ones.
+
+---
+
+## Deploying with Jetstream2_Dashboard_Deploy
+
+The tool builds its own image and ignores this repo's `Dockerfile`,
+`docker-compose.yml` and `deploy/nginx/`. On a server it has set up, publish or
+update the app with:
+
+```bash
+DATA_DIR=/media/volume/Bioscape_Dashboard_Data/phenology_data \
+  /path/to/Jetstream2_Dashboard_Deploy/deploy/build_and_run.sh /path/to/BioSCape_Phenology_Explorer
+```
+
+What differs from the setup above:
+
+| | `bootstrap.sh` | Jetstream2_Dashboard_Deploy |
+|---|---|---|
+| Container | `<checkout folder>-dashboard-1` | `dashboard-app` |
+| Address behind nginx | `127.0.0.1:8050` | `127.0.0.1:8080` |
+| Data | `/data`, read-only, through `VI_DATACUBE_ROOT` | `/app/data`, writable, through `DATA_DIR`. The app never writes to it. |
+| Workers, preload, recycling | `Dockerfile` | `gunicorn.conf.py` (the same values) |
+| Request timeout | 120 s | 300 s |
+| Memory limit | 5 GB | none until you set it; **required step** below |
+| Health check | `/health` | `/` |
+| nginx site and logs | `phenology`, `/var/log/nginx/phenology.*.log` | `dashboard`, `/var/log/nginx/dashboard.*.log` |
+
+**Memory limit: required after every publish.** The tool doesn't set one, and each
+publish makes a new container without it. (Restarts and reboots keep it.)
+
+```bash
+docker update --memory 5g --memory-swap 7g dashboard-app
+docker inspect dashboard-app --format '{{.HostConfig.Memory}} {{.HostConfig.MemorySwap}}'
+# expect: 5368709120 7516192768
+```
+
+`--memory-swap` is memory and swap together, so this allows 5 GB plus 2 GB of
+swap. While a new version runs beside another one on the same server, use
+`--memory 3g --memory-swap 4g` instead.
+
+**Slow visitors.** The tool's nginx passes responses straight through and allows
+128 connections per address, so slow visitors can hold the app's 16 threads. Set
+`CONN_LIMIT="24"` in the tool's `deploy/deploy.env`, the value used here, and
+re-run its `bootstrap.sh`.
+
+**Health sampler.** `health-sample.sh` finds the tool's container by itself.
+The tool doesn't install it, so on a new server copy it and add the cron line:
+
+```bash
+mkdir -p ~/dashboard-watch
+install -m 0755 deploy/health-sample.sh ~/dashboard-watch/sample.sh
+(crontab -l 2>/dev/null; echo "*/2 * * * * $HOME/dashboard-watch/sample.sh") | crontab -
+```
+
+Set `DASHBOARD_CONTAINER=<name>` on that line to watch a particular container.
 
 ---
 

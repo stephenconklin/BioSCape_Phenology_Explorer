@@ -19,6 +19,11 @@ import math
 from typing import NamedTuple
 
 import matplotlib
+
+# Draw to memory only, never a window.  Set here rather than relying on the
+# MPLBACKEND variable, which only this repo's Dockerfile sets.
+matplotlib.use("Agg")
+
 import matplotlib.colors as mcolors
 import numpy as np
 import plotly.graph_objects as go

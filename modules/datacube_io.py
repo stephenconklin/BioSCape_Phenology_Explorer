@@ -27,6 +27,7 @@ from __future__ import annotations
 import io
 import os
 import sys
+import threading
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -869,6 +870,11 @@ def compute_basemap_metric(
     return _regrid_to_mercator(z, lon_2d, lat_2d, x_c, y_c, src_epsg, max_dim=max_dim)
 
 
+# The netCDF/HDF5 libraries are not thread-safe: two request threads reading
+# metrics files at once can crash the whole worker (SIGSEGV).
+_NETCDF_LOCK = threading.Lock()
+
+
 def load_metrics_for_basemap(
     metrics_path: str,
     metric: str,
@@ -891,7 +897,7 @@ def load_metrics_for_basemap(
         open_kwargs["engine"] = "h5netcdf"
         open_kwargs["storage_options"] = _gcs_storage_options()
 
-    with xr.open_dataset(metrics_path, **open_kwargs) as ds_m:
+    with _NETCDF_LOCK, xr.open_dataset(metrics_path, **open_kwargs) as ds_m:
         if metric not in ds_m:
             raise KeyError(
                 f"Metric {metric!r} not found in {metrics_path}. "

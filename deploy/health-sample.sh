@@ -12,11 +12,31 @@
 #   grep -B25 'http=000\|health=unhealthy' ~/dashboard-watch/health.log | tail -60
 #
 LOG="$HOME/dashboard-watch/health.log"
-C=$(docker ps -qf name=dashboard 2>/dev/null)
+
+# Exactly one container.  Matching on name=dashboard is not enough: under
+# Jetstream2_Dashboard_Deploy it also finds dashboard-autoheal, and while a new
+# version is tried beside the old one it finds both apps.  In order:
+#   1. DASHBOARD_CONTAINER, if set
+#   2. this repo's docker-compose.yml service
+#   3. the deploy tool's container (it labels it), but not the "-previous" one
+#      it sets aside during a publish
+pick_container() {
+  local id
+  if [[ -n "${DASHBOARD_CONTAINER:-}" ]]; then
+    docker ps -q --filter "name=^/?${DASHBOARD_CONTAINER}\$" | head -n 1
+    return
+  fi
+  id=$(docker ps -q --filter label=com.docker.compose.service=dashboard | head -n 1)
+  [[ -n "$id" ]] || id=$(docker ps --filter label=dashboard.framework \
+    --format '{{.ID}} {{.Names}}' | awk '$2 !~ /-previous$/ {print $1; exit}')
+  echo "$id"
+}
+C=$(pick_container 2>/dev/null)
 
 {
   date -Is
   if [[ -n "$C" ]]; then
+    echo "container=$(docker inspect "$C" --format '{{.Name}}' 2>&1)"
     docker stats --no-stream --format '{{.MemUsage}} {{.CPUPerc}}' "$C" 2>&1
     echo "health=$(docker inspect "$C" --format '{{.State.Health.Status}}' 2>&1)"
     echo "restarts=$(docker inspect "$C" --format '{{.RestartCount}}' 2>&1)"

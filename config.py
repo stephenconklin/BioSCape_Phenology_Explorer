@@ -2,7 +2,7 @@
 config.py — VI Phenology Dashboard configuration.
 
 All tuneable constants live here. Override DATACUBE_ROOT via the
-VI_DATACUBE_ROOT environment variable to avoid editing this file.
+VI_DATACUBE_ROOT (or DATA_DIR) environment variable to avoid editing this file.
 """
 
 from __future__ import annotations
@@ -15,10 +15,16 @@ from pathlib import Path
 # ---------------------------------------------------------------------------
 
 # Supports local paths and Google Cloud Storage URIs (gs://bucket/path).
-# Override via the VI_DATACUBE_ROOT environment variable.
-DATACUBE_ROOT: str = os.environ.get(
-    "VI_DATACUBE_ROOT",
-    "/media/volume/Bioscape_Dashboard_Data/phenology_data/LVIS_flightboxes",
+# The first of these that is set (and not empty) wins:
+#   VI_DATACUBE_ROOT  this app's own setting; docker-compose.yml uses it
+#   DATA_DIR          set by Jetstream2_Dashboard_Deploy to the mounted folder
+#   the default below
+# Region discovery is recursive, so either the LVIS_flightboxes folder or its
+# parent works.
+DATACUBE_ROOT: str = (
+    os.environ.get("VI_DATACUBE_ROOT")
+    or os.environ.get("DATA_DIR")
+    or "/media/volume/Bioscape_Dashboard_Data/phenology_data/LVIS_flightboxes"
     # Public URL for Google Coud Storage Bucket: https://storage.googleapis.com/bioscape_phenology_data/
     # "gs://bioscape_phenology_data/"
 )

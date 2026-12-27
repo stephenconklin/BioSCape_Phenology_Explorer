@@ -21,8 +21,9 @@ docker compose up -d --build    # production (Jetstream2); see Deployment below
 There is no test suite, linter config, or CI. Verify changes by running the app
 against real data.
 
-Data location is `config.DATACUBE_ROOT`, overridden by `VI_DATACUBE_ROOT` (local
-path or `gs://` URI). GCS auth: `GOOGLE_SERVICE_ACCOUNT_JSON` (key JSON content)
+Data location is `config.DATACUBE_ROOT`: `VI_DATACUBE_ROOT` (local path or `gs://`
+URI), else `DATA_DIR` (set by Jetstream2_Dashboard_Deploy), else a default. The
+search is recursive, so `LVIS_flightboxes/` or its parent both work. GCS auth: `GOOGLE_SERVICE_ACCOUNT_JSON` (key JSON content)
 and `GCS_TOKEN` (`anon` | `google_default`). With no data present the app still
 starts, but `discover_regions()` finds nothing and the region dropdown is empty.
 
@@ -42,6 +43,7 @@ python tools/densify_flightboxes.py                      # regenerate densified 
 |---|---|
 | `app.py` | Dash app entry point; all Dash callbacks |
 | `config.py` | All constants — data paths, VI ranges, shapefile paths, metric config |
+| `gunicorn.conf.py` | Workers, preload and recycling; loaded by gunicorn from its working folder. Keep in step with the `Dockerfile` CMD, whose flags override it |
 | `modules/datacube_io.py` | File discovery, lazy Dask loading, pixel extraction, basemap cache |
 | `modules/phenology_metrics.py` | Whittaker smoothing + 19 per-pixel phenological metrics |
 | `modules/visualization.py` | Plotly figure factories, dash-leaflet helpers, metrics table HTML |
@@ -181,6 +183,27 @@ cb.outline.set_edgecolor((0.357, 0.890, 1.0, 0.3))  # correct
 cb.outline.set_edgecolor("rgba(91,227,255,0.3)")      # ValueError
 ```
 
+## Two ways of deploying
+
+This repo must stay deployable both ways; check a change to startup, paths or
+dependencies against each. `deploy/README.md` has the differences and commands.
+
+1. **Its own setup**: `Dockerfile`, `docker-compose.yml`, `deploy/bootstrap.sh`.
+   Described in the next section.
+2. **Jetstream2_Dashboard_Deploy**, a separate general tool. It builds its own
+   image and runs `gunicorn dash_server:server`, which loads `app.py`. It ignores
+   the files above, so anything set only in them doesn't apply. Hence
+   `gunicorn.conf.py`, the `DATA_DIR` fallback in `config.py`, and
+   `matplotlib.use("Agg")` in `modules/visualization.py`. It mounts the data
+   writable (the app never writes to it; only `tools/` does) and sets no memory
+   limit, so **after every publish** run
+   `docker update --memory 5g --memory-swap 7g dashboard-app` and check it with
+   `docker inspect`. Don't change the tool itself to suit this app: use this
+   repo's code or the server's settings.
+
+`requirements.txt` pins every package, including indirect ones, to production's
+versions, because both builds resolve it afresh. Upgrade deliberately.
+
 ## Deployment (Jetstream2, Docker)
 
 Production runs as a Docker container on a Jetstream2 `m3.small` instance:
@@ -304,7 +327,9 @@ These raise the starvation threshold and cap any outage at ~3 minutes. They do
 ### Diagnostic recipes worth keeping
 
 ```bash
-C=$(docker ps -qf name=dashboard)
+# Not `name=dashboard`: that also matches the deploy tool's dashboard-autoheal
+C=$(docker ps -qf label=com.docker.compose.service=dashboard)   # own setup
+C=$(docker ps -qf name='^/?dashboard-app$')                     # deploy tool
 
 # Worker PIDs — python:3.11-slim has no `ps`, so read /proc directly
 docker exec $C sh -c 'ls /proc | grep -E "^[0-9]+$"'   # PID 1 = master
@@ -387,7 +412,7 @@ architecture, but on this box it trades away more than it gains:
 
 | Concern | Docker (current) | Bare metal + systemd |
 |---|---|---|
-| Dependency reproducibility | Frozen in a built image — but `requirements.txt` uses open ranges (e.g. `dash-bootstrap-components>=1.5`), so a *rebuild* can still resolve newer versions | Host venv drifts; the `dash-bootstrap-components 2.0.4` tab regression (see Known Display Issues) was *caused* by an unpinned range resolving differently between environments |
+| Dependency reproducibility | Frozen in a built image, and `requirements.txt` pins every version (since 2026-12), so a rebuild matches | Host venv drifts; the `dash-bootstrap-components 2.0.4` tab regression (see Known Display Issues) was *caused* by an unpinned range resolving differently between environments |
 | Memory cap | `mem_limit: 5g` | `MemoryMax=5G` in the unit file — equivalent, but easy to forget |
 | Log rotation | `json-file max-size` | journald with `SystemMaxUse=` — equivalent |
 | Read-only data mount | `/data:ro` enforced by the kernel | Filesystem permissions only |

@@ -50,7 +50,8 @@ See [`tools/convert_to_zarr.py`](tools/convert_to_zarr.py) and [`tools/pixel_phe
 
 ### Requirements
 
-Python 3.11+ recommended.
+Python 3.11 recommended. `requirements.txt` pins every package to the version
+the public installation runs.
 
 ```bash
 pip install -r requirements.txt
@@ -62,13 +63,15 @@ All settings live in [`config.py`](config.py). Common overrides via environment 
 
 | Variable | Description | Default |
 |---|---|---|
-| `VI_DATACUBE_ROOT` | Data root — any local path or a `gs://` URI | `/media/volume/Bioscape_Dashboard_Data/phenology_data/LVIS_flightboxes` (this project's deployment volume) |
+| `VI_DATACUBE_ROOT` | Data root — any local path or a `gs://` URI | `DATA_DIR` if set, otherwise `/media/volume/Bioscape_Dashboard_Data/phenology_data/LVIS_flightboxes` (this project's deployment volume) |
+| `DATA_DIR` | Data root when `VI_DATACUBE_ROOT` isn't set. [Jetstream2_Dashboard_Deploy](https://github.com/stephenconklin/Jetstream2_Dashboard_Deploy) sets it. | — |
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Full JSON content of a GCP service account key (only used when `VI_DATACUBE_ROOT` is a `gs://` URI pointing at a private bucket) | — |
 | `GCS_TOKEN` | GCS auth method: `anon` or `google_default` (only relevant for `gs://` roots) | `google_default` |
 
 For a local deployment, just point `VI_DATACUBE_ROOT` at a directory containing
 `<region>_<VI>_datacube.zarr` / `<region>_pixel_metrics.nc` files — no GCS
-credentials, buckets, or extra setup required.
+credentials, buckets, or extra setup required. Subfolders are searched too, so the
+folder above it works just as well.
 
 Map overlays are configured directly in [`config.py`](config.py) via the
 `SHAPEFILE_LAYERS` list — one tuple per overlay: `(filename in shapefiles/,
@@ -90,9 +93,22 @@ App available at `http://localhost:8050`.
 gunicorn app:server
 ```
 
+The number of workers, preloading and worker recycling come from
+[`gunicorn.conf.py`](gunicorn.conf.py), which gunicorn loads by itself.
+
 If `VI_DATACUBE_ROOT` points at a private GCS bucket, set `GOOGLE_SERVICE_ACCOUNT_JSON` in your platform's environment variables with the full contents of a service account JSON key that has **Storage Object Viewer** access to the bucket. If it points at a local path or mounted volume (e.g. the Docker deployment below), no GCS credentials are needed.
 
-### Docker Deployment (e.g. Jetstream2)
+### Deployment on Jetstream2
+
+There are two ways to run this on a Jetstream2 server. Use one per server.
+[`deploy/README.md`](deploy/README.md) covers both.
+
+| | This repo's own setup | [Jetstream2_Dashboard_Deploy](https://github.com/stephenconklin/Jetstream2_Dashboard_Deploy) |
+|---|---|---|
+| Start it with | `sudo ./deploy/bootstrap.sh`, or `docker compose` alone (below) | that tool's `build_and_run.sh`, with `DATA_DIR` set to the data folder |
+| Uses this repo's | `Dockerfile`, `docker-compose.yml`, `deploy/` | app code, `requirements.txt`, `gunicorn.conf.py` |
+
+### Docker Compose
 
 A `Dockerfile` and `docker-compose.yml` are included for deploying to a plain VM
 with a locally-mounted data volume (no GCS credentials required). `docker-compose.yml`
@@ -135,6 +151,7 @@ docker compose up -d --build       # redeploy after a code change
 app.py                        # Dash application — layout and callbacks
 config.py                     # Tuneable constants and environment variable overrides
 requirements.txt              # Python dependencies
+gunicorn.conf.py              # Gunicorn worker settings, shared by every deployment
 Procfile                      # Gunicorn entry point for cloud deployment
 Dockerfile                    # Container image build (gunicorn on port 8050)
 docker-compose.yml            # Docker Compose deployment (volume mount, port 80, restart policy)
