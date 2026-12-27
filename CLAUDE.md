@@ -225,17 +225,20 @@ Jetstream2_Dashboard_Deploy (v1.7.1).
 Publish an update (the last line is required, see above):
 
 ```bash
+docker builder prune -af          # should leave about 4.4GB free
+df -h /                           # go ahead if at least 3.5GB is free
 cd ~/BioSCape_trial && git pull
 DATA_DIR=/media/volume/Bioscape_Dashboard_Data/phenology_data \
   ~/Jetstream2_Dashboard_Deploy/deploy/build_and_run.sh ~/BioSCape_trial
 docker update --memory 5g --memory-swap 7g dashboard-app
 ```
 
-**Check `df -h /` first.** A full build needs about 3.4GB at its peak: ~1.9GB for
-the build, then ~1.5GB while Docker unpacks a second copy. The weekly
-housekeeping clears the build cache, so most publishes are full builds. The
-first attempt was cancelled at 974MB free for this reason. If space is short,
-`docker builder prune -af` is safe but makes the next build a full one.
+**Don't skip the prune and the disk check.** A full build needs about 3.4GB at its
+peak: ~1.9GB for the build, then ~1.5GB while Docker unpacks a second copy. The
+first attempt was cancelled at 974MB free for this reason. The prune removes only
+build cache, never images or running containers; the cost is a full build each
+time. The tool's desktop app (Deploy My Dashboard) can do the publish step, but
+the prune, the check and the `docker update` still have to be run by hand.
 
 Memory peaked at 4.2GB with two maps loading at once, so the 5GB cap has little
 to spare.
