@@ -53,8 +53,11 @@ C=$(pick_container 2>/dev/null)
   ss -tn state established '( sport = :80 or sport = :443 )' 2>/dev/null | tail -n +2 \
     | awk '{split($4,a,":"); print a[1]}' | sort | uniq -c | sort -rn | head -5
 
+  # Ask the app itself, on the port its container publishes.  Through nginx,
+  # port 80 answers with a redirect once HTTPS is on, even if the app hangs.
+  APP_ADDR=$(docker port "$C" 8050/tcp 2>/dev/null | head -n 1)
   curl -sS -o /dev/null -w 'http=%{http_code} t=%{time_total}s\n' \
-       --max-time 20 http://127.0.0.1/health 2>&1
+       --max-time 20 "http://${APP_ADDR:-127.0.0.1}/health" 2>&1
   echo "---"
 } >> "$LOG" 2>&1
 
