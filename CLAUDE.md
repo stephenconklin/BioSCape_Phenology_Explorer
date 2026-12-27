@@ -15,7 +15,8 @@ instead of Shiny reactives, and dash-leaflet instead of ipyleaflet.
 ```bash
 python app.py                   # http://127.0.0.1:8050
 gunicorn app:server             # Dash Enterprise / gunicorn deployment
-docker compose up -d --build    # production (Jetstream2); see Deployment below
+docker compose up -d --build    # this repo's own container setup
+                                # production: see "Production" below
 ```
 
 There is no test suite, linter config, or CI. Verify changes by running the app
@@ -189,8 +190,9 @@ This repo must stay deployable both ways; check a change to startup, paths or
 dependencies against each. `deploy/README.md` has the differences and commands.
 
 1. **Its own setup**: `Dockerfile`, `docker-compose.yml`, `deploy/bootstrap.sh`.
-   Described in the next section.
-2. **Jetstream2_Dashboard_Deploy**, a separate general tool. It builds its own
+   Ran production until 2026-12-27; `bootstrap.sh` now refuses to run there.
+2. **Jetstream2_Dashboard_Deploy**, a separate general tool, which runs
+   production now. It builds its own
    image and runs `gunicorn dash_server:server`, which loads `app.py`. It ignores
    the files above, so anything set only in them doesn't apply. Hence
    `gunicorn.conf.py`, the `DATA_DIR` fallback in `config.py`, and
@@ -204,14 +206,59 @@ dependencies against each. `deploy/README.md` has the differences and commands.
 `requirements.txt` pins every package, including indirect ones, to production's
 versions, because both builds resolve it afresh. Upgrade deliberately.
 
-## Deployment (Jetstream2, Docker)
+## Production (since 2026-12-27)
 
-Production runs as a Docker container on a Jetstream2 `m3.small` instance:
-**2 CPU cores, 6GB RAM, 20GB root disk, 30GB attached volume** (mounted at
-`/media/volume/Bioscape_Dashboard_Data/phenology_data`, bind-mounted read-only
-into the container at `/data` via `docker-compose.yml`). `Dockerfile`'s `CMD`
-is what actually runs in production — `Procfile` is a separate, unrelated
-entry point for a Dash Enterprise deployment target and is not used here.
+`http://149.165.155.71/`, a Jetstream2 `m3.small` instance: **2 CPU cores, 6GB
+RAM, 20GB root disk, 30GB attached volume**. Published with
+Jetstream2_Dashboard_Deploy (v1.7.1).
+
+| | |
+|---|---|
+| Path | host nginx `:80` → `127.0.0.1:8080` → container `dashboard-app` (gunicorn, port 8050 inside) |
+| Code on the server | `~/BioSCape_trial` (this repo), `~/Jetstream2_Dashboard_Deploy` (the tool) |
+| Data | `/media/volume/Bioscape_Dashboard_Data/phenology_data`, mounted at `/app/data` |
+| Server settings | the tool's `deploy/deploy.env`: its example with `CONN_LIMIT="24"` |
+| nginx | site `dashboard`, logs `/var/log/nginx/dashboard.*.log` |
+| Hang recovery | `dashboard-autoheal` restarts the app when its health check (`/`) fails |
+| Monitoring | `~/dashboard-watch/health.log`, every 2 minutes; `~/Jetstream2_Dashboard_Deploy/deploy/manage.sh health` |
+
+Publish an update (the last line is required, see above):
+
+```bash
+cd ~/BioSCape_trial && git pull
+DATA_DIR=/media/volume/Bioscape_Dashboard_Data/phenology_data \
+  ~/Jetstream2_Dashboard_Deploy/deploy/build_and_run.sh ~/BioSCape_trial
+docker update --memory 5g --memory-swap 7g dashboard-app
+```
+
+**Check `df -h /` first.** A full build needs about 3.4GB at its peak: ~1.9GB for
+the build, then ~1.5GB while Docker unpacks a second copy. The weekly
+housekeeping clears the build cache, so most publishes are full builds. The
+first attempt was cancelled at 974MB free for this reason. If space is short,
+`docker builder prune -af` is safe but makes the next build a full one.
+
+Memory peaked at 4.2GB with two maps loading at once, so the 5GB cap has little
+to spare.
+
+Left from the old setup: `~/BioSCape_Phenology_Explorer` (code only; its
+containers and image were deleted), `/etc/nginx-backup-2026-12-27`, and
+`~/dashboard-watch/old-dashboard-logs-2026-12-27.gz`.
+
+### Bugs found while moving (fixed in `46fc23a`)
+
+- **Worker crashes (SIGSEGV) and wrong maps:** netCDF4/HDF5 is not thread-safe.
+  Two threads reading metrics files at once crashed the worker, or returned
+  another metric's map. `_NETCDF_LOCK` in `datacube_io.py` allows one read at a
+  time; keep any new netCDF read inside it.
+- **Blank page after a worker starts:** Dash registers its JavaScript files on
+  the first request, per worker, and parallel first requests raced (23 of 24 cold
+  starts failed). `app.py` requests `/` once at import, before gunicorn forks.
+
+## The previous setup (this repo's Docker Compose, until 2026-12-27)
+
+The container ran from this repo's `Dockerfile` with the data mounted read-only
+at `/data`. The limits below still guide `gunicorn.conf.py` and the memory cap.
+`Procfile` is an unrelated entry point for Dash Enterprise.
 
 A full memory-leak / hang investigation (2026-07) found **no active leaks**
 (matplotlib figures, xarray/Dask handles, and all module-level caches are
@@ -344,20 +391,21 @@ client / scanner starvation. Threads in `netCDF4`/HDF5 or dask → serialized
 data reads. Different causes, different fixes. Keep a healthy-state baseline
 dump for comparison.
 
-### If the hang recurs after the nginx cutover
+### If the hang recurs
 
 nginx now records what gunicorn structurally could not — a starved `gthread`
 worker logs nothing at all, because it heartbeats from its poller loop.
 
 ```bash
 # Upstream failures: the app tier, not the connection tier
-sudo grep -E 'upstream (timed out|prematurely closed)' /var/log/nginx/phenology.error.log | tail
+sudo grep -E 'upstream (timed out|prematurely closed)' /var/log/nginx/dashboard.error.log | tail
 
 # Traffic nginx rejected before it reached Python
-sudo grep -c 'limiting requests' /var/log/nginx/phenology.error.log
+sudo grep -c 'limiting requests' /var/log/nginx/dashboard.error.log
 
-# Slowest requests — last field is upstream response time
-sudo awk '{print $NF}' /var/log/nginx/phenology.access.log | sort -rn | head
+# Failed requests. (The tool's access log has no response times; the old
+# setup's phenology.access.log did.)
+sudo awk '$9 >= 500 {print $4, $6, $7, $9}' /var/log/nginx/dashboard.access.log | tail
 ```
 
 `upstream timed out` entries mean requests are reaching gunicorn and dying
@@ -372,7 +420,7 @@ inference. It is well-supported (the traffic is in the logs, the arithmetic
 works) but no connection census was captured mid-hang. If hangs recur, revisit
 that assumption before anything else.
 
-## Future deployment strategy
+## Why nginx and Docker (written 2026-07-30, for the previous setup)
 
 ### Put nginx in front — unambiguously correct
 
