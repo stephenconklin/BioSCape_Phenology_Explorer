@@ -25,8 +25,6 @@ DATACUBE_ROOT: str = (
     os.environ.get("VI_DATACUBE_ROOT")
     or os.environ.get("DATA_DIR")
     or "/media/volume/Bioscape_Dashboard_Data/phenology_data/LVIS_flightboxes"
-    # Public URL for Google Coud Storage Bucket: https://storage.googleapis.com/bioscape_phenology_data/
-    # "gs://bioscape_phenology_data/"
 )
 
 # GCS project ID — required when using Application Default Credentials with a

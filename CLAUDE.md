@@ -208,16 +208,21 @@ versions, because both builds resolve it afresh. Upgrade deliberately.
 
 ## Production (since 2026-12-27)
 
-`http://149.165.155.71/`, a Jetstream2 `m3.small` instance: **2 CPU cores, 6GB
-RAM, 20GB root disk, 30GB attached volume**. Published with
-Jetstream2_Dashboard_Deploy (v1.7.1).
+<https://bioscape-dashboard.ees250056.projects.jetstream-cloud.org/>, a Jetstream2
+`m3.small` instance: **2 CPU cores, 6GB RAM, 20GB root disk, 25GB attached
+volume**. Published with Jetstream2_Dashboard_Deploy (v1.7.1).
+
+HTTPS was turned on 2026-12-27; the certificate (Let's Encrypt) renews by itself,
+and `http://149.165.155.71/` redirects to the name. The name comes from the
+instance's name in Exosphere, so **don't rename the instance**: the address and
+the links to it could stop working.
 
 | | |
 |---|---|
-| Path | host nginx `:80` → `127.0.0.1:8080` → container `dashboard-app` (gunicorn, port 8050 inside) |
+| Path | host nginx `:443` (`:80` redirects) → `127.0.0.1:8080` → container `dashboard-app` (gunicorn, port 8050 inside) |
 | Code on the server | `~/BioSCape_trial` (this repo), `~/Jetstream2_Dashboard_Deploy` (the tool) |
 | Data | `/media/volume/Bioscape_Dashboard_Data/phenology_data`, mounted at `/app/data` |
-| Server settings | the tool's `deploy/deploy.env`: its example with `CONN_LIMIT="24"` |
+| Server settings | the tool's `deploy/deploy.env`: its example with `CONN_LIMIT="24"` and `SERVER_NAME` set |
 | nginx | site `dashboard`, logs `/var/log/nginx/dashboard.*.log` |
 | Hang recovery | `dashboard-autoheal` restarts the app when its health check (`/`) fails |
 | Monitoring | `~/dashboard-watch/health.log`, every 2 minutes; `~/Jetstream2_Dashboard_Deploy/deploy/manage.sh health` |

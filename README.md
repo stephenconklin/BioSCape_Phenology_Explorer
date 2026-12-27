@@ -1,6 +1,6 @@
 # BioSCape Phenology Explorer
 
-An interactive dashboard for exploring vegetation index (VI) phenology across the [BioSCape](https://bioscape.io) project's LVIS flight box regions. Built on Plotly Dash and Dash-Leaflet, it is deployable to Plotly Cloud or any Gunicorn-compatible host. A publicly accessible installation of this dashboard is available at [http://149.165.155.71](http://149.165.155.71).
+An interactive dashboard for exploring vegetation index (VI) phenology across the [BioSCape](https://bioscape.io) project's LVIS flight box regions. Built on Plotly Dash and Dash-Leaflet, it is deployable to Plotly Cloud or any Gunicorn-compatible host. A publicly accessible installation of this dashboard is available at [bioscape-dashboard.ees250056.projects.jetstream-cloud.org](https://bioscape-dashboard.ees250056.projects.jetstream-cloud.org/).
 
 [![BioSCape Phenology Explorer](docs/images/BioSCape-Phenology-Explorer-Dashboard.png)](docs/images/BioSCape-Phenology-Explorer-Dashboard.png)
 
@@ -33,7 +33,7 @@ This dashboard is part of a broader phenology analysis workflow:
 
 ## Data
 
-Each region corresponds to a BioSCape LVIS flight box (e.g. `G5_8`) and is produced by the upstream HLS_VI_Pipeline and VI_Phenology pipelines. Datacubes can live anywhere `DATACUBE_ROOT` points to — a local directory, a mounted volume, or a `gs://` bucket (the project's own deployment uses a locally-mounted data volume; a public read-only copy is also mirrored to the `bioscape_phenology_data` GCS bucket for convenience).
+Each region corresponds to a BioSCape LVIS flight box (e.g. `G5_8`) and is produced by the upstream HLS_VI_Pipeline and VI_Phenology pipelines. Datacubes can live anywhere `DATACUBE_ROOT` points to — a local directory, a mounted volume, or a `gs://` bucket (the project's own deployment uses a locally-mounted data volume).
 
 | File | Description |
 |---|---|
